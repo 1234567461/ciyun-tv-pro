@@ -47,6 +47,8 @@ function withDeadline(promise, ms, fallback) {
 app.set('trust proxy', true); // 反向代理下取真实 IP（限流/锁定依赖）
 
 app.use(security.securityHeaders);
+// 反向代理 / CDN（Cloudflare 等）兼容：SSE 不缓冲不压缩、协议头识别
+app.use(security.proxyCompat);
 // 压缩：JS/CSS 体积随功能增长已明显增大，必须 gzip 后才不致拖慢首屏
 app.use(compression({
   level: 6,
@@ -54,6 +56,8 @@ app.use(compression({
   filter: (req, res) => {
     // 流媒体代理（m3u8/ts 分片）不压缩，避免破坏实时性与 CPU 浪费
     if (/^\/(api\/(stream|proxy|live)|hls)/.test(req.path)) return false;
+    // SSE 长连接不压缩（压缩会缓冲整个流直到结束，导致网关超时）
+    if (/^\/api\/(chat|danmaku)\/stream/.test(req.path)) return false;
     return compression.filter(req, res);
   },
 }));
